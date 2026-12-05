@@ -1,8 +1,11 @@
-# Coupon Hub — production image (Next.js standalone) + migrate target.
+# Coupon Hub — production image (Next.js standalone) + migrate/worker targets.
 #   docker build -t coupon-hub:local .
 #   docker build --target migrate -t coupon-hub:migrate .
+#   docker build --target worker -t coupon-hub:worker .
 # Runtime env: DATABASE_URL, AUTH_SECRET, AUTH_URL, AUTH_TRUST_HOST
 # Web: HOSTNAME=0.0.0.0 PORT=3000  →  node server.js
+#
+# Worker/migrate do not run `next build` — ingest only needs Prisma + tsx.
 
 FROM node:20-alpine AS base
 RUN apk add --no-cache libc6-compat openssl
@@ -16,7 +19,8 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
-FROM base AS builder
+# App sources + generated Prisma client. Shared by worker, migrate, and Next builder.
+FROM base AS app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Prisma client for the build; dummy URL so generateStaticParams can fail closed.
@@ -29,6 +33,8 @@ ENV AUTH_TRUST_HOST="true"
 # ISR home/store pages query Prisma at build time; there is no DB in the image.
 ENV SKIP_DB_PRERENDER="1"
 RUN pnpm exec prisma generate
+
+FROM app AS builder
 RUN pnpm build
 
 # Default: Next.js standalone server
@@ -51,13 +57,13 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 CMD ["node", "server.js"]
 
 # One-shot: prisma migrate deploy (override command for in-VPC seed)
-FROM base AS migrate
+FROM app AS migrate
 ENV NODE_ENV=production
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/package.json ./
-COPY --from=builder /app/pnpm-lock.yaml ./
-COPY --from=builder /app/tsconfig.json ./
-COPY --from=builder /app/src/lib ./src/lib
 USER node
 CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
+
+# One-shot: network ingest (override command for expire-only)
+FROM app AS worker
+ENV NODE_ENV=production
+USER node
+CMD ["pnpm", "exec", "tsx", "scripts/worker-ingest.ts"]

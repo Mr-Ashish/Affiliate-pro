@@ -31,3 +31,22 @@ resource "aws_secretsmanager_secret_version" "auth_secret" {
   secret_id     = aws_secretsmanager_secret.auth_secret.id
   secret_string = random_password.auth_secret.result
 }
+
+resource "aws_secretsmanager_secret" "networks" {
+  name                    = "${local.name}/NETWORKS"
+  recovery_window_in_days = var.environment == "prod" ? 7 : 0
+}
+
+resource "aws_secretsmanager_secret_version" "networks" {
+  secret_id = aws_secretsmanager_secret.networks.id
+  secret_string = jsonencode({
+    AWIN_API_TOKEN              = ""
+    AWIN_PUBLISHER_ID           = ""
+    TRADEDOUBLER_VOUCHERS_TOKEN = ""
+    ENABLED_SOURCES             = "awin,tradedoubler"
+  })
+
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
+}

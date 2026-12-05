@@ -11,6 +11,14 @@ output "ecs_migrate_task_family" {
   value = aws_ecs_task_definition.migrate.family
 }
 
+output "ecs_worker_task_family" {
+  value = aws_ecs_task_definition.worker.family
+}
+
+output "ecs_worker_security_group_id" {
+  value = aws_security_group.worker.id
+}
+
 output "ecs_public_subnet_ids" {
   value = join(",", aws_subnet.public[*].id)
 }
@@ -63,7 +71,9 @@ output "env_aws_snippet" {
     ECS_CLUSTER=${aws_ecs_cluster.this.name}
     ECS_SERVICE_STAGING=${local.name}-web
     ECS_MIGRATE_TASK_FAMILY=${aws_ecs_task_definition.migrate.family}
+    ECS_WORKER_TASK_FAMILY=${aws_ecs_task_definition.worker.family}
     ECS_SUBNETS=${join(",", aws_subnet.public[*].id)}
     ECS_WEB_SG=${aws_security_group.web.id}
+    ECS_WORKER_SG=${aws_security_group.worker.id}
   EOT
 }

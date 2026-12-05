@@ -82,6 +82,18 @@ variable "public_base_url" {
   default     = ""
 }
 
+variable "cloudfront_aliases" {
+  type        = list(string)
+  description = "Custom domains on the CloudFront distribution. Empty = default *.cloudfront.net only."
+  default     = []
+}
+
+variable "acm_certificate_arn" {
+  type        = string
+  description = "ACM cert in us-east-1 for CloudFront aliases. Empty = default CloudFront certificate."
+  default     = ""
+}
+
 variable "operator_cidr" {
   type        = string
   description = "Optional /32 SG hole on RDS. Does not make a private instance reachable from the internet. Leave empty; migrate runs in Fargate."
@@ -92,4 +104,16 @@ variable "enable_web_service" {
   type        = bool
   description = "Set false on the first apply so ECR exists before the first image push."
   default     = true
+}
+
+variable "enable_ingest_schedule" {
+  type        = bool
+  description = "EventBridge daily ingest. Leave false until a manual ingest.sh run succeeds."
+  default     = false
+}
+
+variable "ingest_schedule_expression" {
+  type        = string
+  description = "EventBridge schedule for the worker task."
+  default     = "cron(0 6 * * ? *)"
 }
