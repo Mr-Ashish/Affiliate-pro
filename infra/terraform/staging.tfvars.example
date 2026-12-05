@@ -5,8 +5,9 @@ aws_profile  = "coupon-hub"
 
 # First apply: false (creates ECR/RDS/ALB/CF, no crashing tasks).
 # After `bash scripts/aws/build-push.sh staging`: set true and apply again.
-enable_web_service   = false
-container_image_tag  = "staging"
+enable_web_service     = false
+enable_ingest_schedule = false
+container_image_tag    = "staging"
 desired_count        = 1
 task_cpu             = "256"
 task_memory          = "512"

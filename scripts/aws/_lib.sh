@@ -44,7 +44,8 @@ require_tools() {
   command -v git >/dev/null || die "git is required for image tags"
 }
 
-# Run a one-off Fargate task using the migrate task family (same VPC as RDS).
+# Run a one-off Fargate task in the VPC (same subnets as RDS).
+# Defaults: migrate family + web SG. Override with ECS_ONEOFF_TASK_FAMILY / ECS_ONEOFF_SG.
 # Usage: run_fargate_oneoff <label> [overrides-json]
 run_fargate_oneoff() {
   local label="$1"
@@ -53,9 +54,9 @@ run_fargate_oneoff() {
   need ECS_CLUSTER
   need ECR_REPOSITORY
 
-  local family="${ECS_MIGRATE_TASK_FAMILY:-}"
+  local family="${ECS_ONEOFF_TASK_FAMILY:-${ECS_MIGRATE_TASK_FAMILY:-}}"
   local subnets="${ECS_SUBNETS:-}"
-  local sg="${ECS_WEB_SG:-}"
+  local sg="${ECS_ONEOFF_SG:-${ECS_WEB_SG:-}}"
   if [[ -z "$family" || -z "$subnets" || -z "$sg" ]]; then
     die "Set ECS_MIGRATE_TASK_FAMILY, ECS_SUBNETS, ECS_WEB_SG in $ENV_FILE (re-run infra-up.sh and merge .env.aws.generated)"
   fi
@@ -108,7 +109,7 @@ run_fargate_oneoff() {
       --output text
   )
 
-  info "Logs: CloudWatch /ecs/${ECS_CLUSTER}-migrate (or /ecs/coupon-hub-*-migrate)"
+  info "Logs: CloudWatch /ecs/${ECS_CLUSTER}-migrate or /ecs/${ECS_CLUSTER}-worker"
   if [[ "$exit_code" != "0" ]]; then
     die "$label failed exit=$exit_code reason=$reason"
   fi

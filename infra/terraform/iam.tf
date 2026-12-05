@@ -20,10 +20,11 @@ resource "aws_iam_role_policy_attachment" "exec" {
 
 data "aws_iam_policy_document" "exec_secrets" {
   statement {
-    actions   = ["secretsmanager:GetSecretValue"]
+    actions = ["secretsmanager:GetSecretValue"]
     resources = [
       aws_secretsmanager_secret.database_url.arn,
       aws_secretsmanager_secret.auth_secret.arn,
+      aws_secretsmanager_secret.networks.arn,
     ]
   }
 }

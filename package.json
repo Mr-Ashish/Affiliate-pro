@@ -19,6 +19,8 @@
     "smoke": "bash scripts/smoke.sh",
     "ingest:awin": "tsx scripts/ingest-awin.ts",
     "ingest:tradedoubler": "tsx scripts/ingest-tradedoubler.ts",
+    "worker:ingest": "tsx scripts/worker-ingest.ts",
+    "worker:expire": "tsx scripts/worker-expire.ts",
     "networks:awin": "node scripts/networks/fetch-awin.mjs",
     "networks:admitad": "node scripts/networks/fetch-admitad.mjs",
     "networks:tradedoubler": "node scripts/networks/fetch-tradedoubler.mjs",

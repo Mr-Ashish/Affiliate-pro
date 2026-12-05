@@ -24,16 +24,16 @@ resource "aws_db_instance" "this" {
   storage_type          = "gp3"
   storage_encrypted     = true
 
-  db_subnet_group_name   = aws_db_subnet_group.this.name
-  vpc_security_group_ids = [aws_security_group.db.id]
-  publicly_accessible    = false
-  multi_az               = var.db_multi_az
-  deletion_protection    = var.db_deletion_protection
-  skip_final_snapshot    = var.environment != "prod"
+  db_subnet_group_name    = aws_db_subnet_group.this.name
+  vpc_security_group_ids  = [aws_security_group.db.id]
+  publicly_accessible     = false
+  multi_az                = var.db_multi_az
+  deletion_protection     = var.db_deletion_protection
+  skip_final_snapshot     = var.environment != "prod"
   backup_retention_period = 1
   backup_window           = "07:00-08:00"
   maintenance_window      = "sun:08:00-sun:09:00"
 
-  apply_immediately   = var.environment != "prod"
+  apply_immediately     = var.environment != "prod"
   copy_tags_to_snapshot = true
 }

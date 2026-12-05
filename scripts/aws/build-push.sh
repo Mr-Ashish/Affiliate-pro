@@ -28,8 +28,15 @@ docker build \
   --target migrate \
   "$ROOT"
 
+docker build \
+  --platform "$DOCKER_PLATFORM" \
+  -t "${ECR_REPOSITORY}:${LATEST_ENV}-worker" \
+  --target worker \
+  "$ROOT"
+
 info "Pushing $TAG and :${LATEST_ENV}"
 docker push "$TAG"
 docker push "${ECR_REPOSITORY}:${LATEST_ENV}"
 docker push "${ECR_REPOSITORY}:${LATEST_ENV}-migrate"
+docker push "${ECR_REPOSITORY}:${LATEST_ENV}-worker"
 echo "IMAGE=$TAG"

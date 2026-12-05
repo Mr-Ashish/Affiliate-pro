@@ -113,6 +113,50 @@ resource "aws_ecs_task_definition" "migrate" {
   }])
 }
 
+resource "aws_cloudwatch_log_group" "worker" {
+  name              = "/ecs/${local.name}-worker"
+  retention_in_days = 7
+}
+
+resource "aws_ecs_task_definition" "worker" {
+  family                   = "${local.name}-worker"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = "256"
+  memory                   = "512"
+  execution_role_arn       = aws_iam_role.exec.arn
+  task_role_arn            = aws_iam_role.task.arn
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = "X86_64"
+  }
+
+  container_definitions = jsonencode([{
+    name      = "worker"
+    image     = "${aws_ecr_repository.app.repository_url}:${var.container_image_tag}-worker"
+    essential = true
+    environment = [
+      { name = "NODE_ENV", value = "production" },
+      { name = "ENABLED_SOURCES", value = "awin,tradedoubler" },
+    ]
+    secrets = [
+      { name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn },
+      { name = "AWIN_API_TOKEN", valueFrom = "${aws_secretsmanager_secret.networks.arn}:AWIN_API_TOKEN::" },
+      { name = "AWIN_PUBLISHER_ID", valueFrom = "${aws_secretsmanager_secret.networks.arn}:AWIN_PUBLISHER_ID::" },
+      { name = "TRADEDOUBLER_VOUCHERS_TOKEN", valueFrom = "${aws_secretsmanager_secret.networks.arn}:TRADEDOUBLER_VOUCHERS_TOKEN::" },
+    ]
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.worker.name
+        awslogs-region        = var.aws_region
+        awslogs-stream-prefix = "worker"
+      }
+    }
+  }])
+}
+
 resource "aws_ecs_service" "web" {
   count = var.enable_web_service ? 1 : 0
 

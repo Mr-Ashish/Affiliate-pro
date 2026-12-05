@@ -1,27 +1,14 @@
 import "./load-env";
 import { ingestMappedResults } from "../src/lib/ingest/run-mapped";
-import { AwinClient } from "../src/lib/sources/awin/client";
-import { mapAwinPromotions } from "../src/lib/sources/awin/map-promotion";
+import { pullAwinPromotions } from "../src/lib/sources/awin/pull";
 
 async function main() {
-  const token = process.env.AWIN_API_TOKEN?.trim();
-  const publisherId = process.env.AWIN_PUBLISHER_ID?.trim();
-  if (!token || !publisherId) {
-    throw new Error("Set AWIN_API_TOKEN and AWIN_PUBLISHER_ID in .env.networks");
-  }
-
-  const client = new AwinClient({ token, publisherId });
-  const programmes = await client.listJoinedProgrammes();
-  const byId = new Map(programmes.map((programme) => [programme.id, programme]));
-  const pulled = await client.listAllPromotions();
-  const results = pulled.promotions.flatMap((promotion) =>
-    mapAwinPromotions(promotion, byId.get(promotion.advertiser.id) ?? null),
-  );
+  const pulled = await pullAwinPromotions();
   const stats = await ingestMappedResults({
     sourceId: "awin",
     jobName: "awin-promotions",
     incomplete: pulled.incomplete,
-    results,
+    results: pulled.results,
   });
 
   console.log(JSON.stringify(stats, null, 2));
