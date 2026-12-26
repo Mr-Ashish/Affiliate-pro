@@ -11,6 +11,7 @@ import { catalogOrEmpty } from "@/lib/db-prerender";
 import { marketPath, parseMarketParam } from "@/lib/market/path";
 import { cn } from "@/lib/ui/cn";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/public/EmptyState";
 
 /** Must be a numeric literal for Next.js (see PUBLIC_PAGE_REVALIDATE_SECONDS). */
 export const revalidate = 120;
@@ -105,7 +106,24 @@ export default async function BlogIndexPage({
         </div>
 
         {!featuredPost ? (
-          <p className="text-on-surface-variant">No posts yet.</p>
+          query || selected ? (
+            <EmptyState
+              icon="article"
+              title="No guides match your search"
+              description="Try a different word or category."
+              actions={[{ label: "Clear filters", href: marketPath(market, "/blog") }]}
+            />
+          ) : (
+            <EmptyState
+              icon="article"
+              title="Savings guides are coming soon"
+              description="In the meantime, today's deals are a great place to start."
+              actions={[
+                { label: "See today's deals", href: marketPath(market, "/deals") },
+                { label: "Browse stores", href: marketPath(market, "/stores") },
+              ]}
+            />
+          )
         ) : (
           <>
             <BlogCard

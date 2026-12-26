@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/public/EmptyState";
 import { Container } from "@/components/ui/Container";
 import { Card } from "@/components/ui/Card";
 import { OfferRow } from "@/components/public/OfferRow";
@@ -21,6 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${data.category.name} Deals & Coupons`,
     description: data.category.description ?? undefined,
+    ...(data.offers.length > 0 ? {} : { robots: { index: false, follow: true } }),
   };
 }
 
@@ -53,7 +55,15 @@ export default async function CategoryPage({ params }: Props) {
           ) : null}
         </div>
         {rows.length === 0 ? (
-          <p className="text-on-surface-variant">No deals in this category</p>
+          <EmptyState
+            icon="category"
+            title={`No ${data.category.name} deals right now`}
+            description="We check for new offers every day. Try another category or browse all deals."
+            actions={[
+              { label: "All categories", href: marketPath(market, "/categories") },
+              { label: "See today's deals", href: marketPath(market, "/deals") },
+            ]}
+          />
         ) : (
           <Card className="px-4">
             <ul>

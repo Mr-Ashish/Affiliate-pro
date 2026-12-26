@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/public/EmptyState";
 import { Container } from "@/components/ui/Container";
 import { Card } from "@/components/ui/Card";
 import { listPublicCategories } from "@/lib/catalog/categories";
@@ -29,7 +30,15 @@ export default async function CategoriesPage({
           </p>
         </div>
         {categories.length === 0 ? (
-          <p className="text-on-surface-variant">No categories with live deals yet.</p>
+          <EmptyState
+            icon="category"
+            title="No categories with live deals yet"
+            description="Categories appear here as soon as they have working offers."
+            actions={[
+              { label: "See today's deals", href: marketPath(market, "/deals") },
+              { label: "Browse stores", href: marketPath(market, "/stores") },
+            ]}
+          />
         ) : (
           <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((category) => (

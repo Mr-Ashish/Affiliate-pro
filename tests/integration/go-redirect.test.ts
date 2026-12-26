@@ -150,56 +150,40 @@ describe.skipIf(!hasDb)("/go redirect + clicks (DB)", () => {
     expect(click.meta).toEqual({ src: "store" });
   });
 
-  it("returns 404 for disabled offer", async () => {
-    const { offer } = await seedActiveOffer({ status: "disabled" });
-    const response = await callGo(offer.id);
-    expect(response.status).toBe(404);
-
-    const clicks = await prisma.clickEvent.count({
-      where: { offerId: offer.id },
-    });
+  async function expectFallback(offerId: string, location: string) {
+    const response = await callGo(offerId);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(location);
+    expect(response.headers.get("cache-control")).toMatch(/no-store/i);
+    const clicks = await prisma.clickEvent.count({ where: { offerId } });
     expect(clicks).toBe(0);
+  }
+
+  it("dead offer (disabled/draft/expired/out of window) redirects to its store with expired notice", async () => {
+    const cases = [
+      { status: "disabled" as const },
+      { status: "draft" as const },
+      { status: "expired" as const },
+      { status: "active" as const, endsAt: new Date(Date.now() - 60_000) },
+      { status: "active" as const, startsAt: new Date(Date.now() + 3_600_000) },
+    ];
+    for (const opts of cases) {
+      const { merchant, offer } = await seedActiveOffer(opts);
+      await expectFallback(offer.id, `/us/store/${merchant.slug}?expired=1`);
+    }
   });
 
-  it("returns 404 for draft offer", async () => {
-    const { offer } = await seedActiveOffer({ status: "draft" });
-    const response = await callGo(offer.id);
-    expect(response.status).toBe(404);
+  it("offer of inactive merchant redirects to the store page without notice", async () => {
+    const { merchant, offer } = await seedActiveOffer({ merchantActive: false });
+    await expectFallback(offer.id, `/us/store/${merchant.slug}`);
   });
 
-  it("returns 404 for expired status offer", async () => {
-    const { offer } = await seedActiveOffer({ status: "expired" });
-    const response = await callGo(offer.id);
-    expect(response.status).toBe(404);
+  it("unknown offer id redirects to deals with expired notice", async () => {
+    await expectFallback(randomUUID(), "/us/deals?expired=1");
   });
 
-  it("returns 404 when endsAt is in the past", async () => {
-    const { offer } = await seedActiveOffer({
-      status: "active",
-      endsAt: new Date(Date.now() - 60_000),
-    });
-    const response = await callGo(offer.id);
-    expect(response.status).toBe(404);
-  });
-
-  it("returns 404 when startsAt is in the future", async () => {
-    const { offer } = await seedActiveOffer({
-      status: "active",
-      startsAt: new Date(Date.now() + 60 * 60_000),
-    });
-    const response = await callGo(offer.id);
-    expect(response.status).toBe(404);
-  });
-
-  it("returns 404 for inactive merchant", async () => {
-    const { offer } = await seedActiveOffer({ merchantActive: false });
-    const response = await callGo(offer.id);
-    expect(response.status).toBe(404);
-  });
-
-  it("returns 404 for unknown offer id", async () => {
-    const response = await callGo(randomUUID());
-    expect(response.status).toBe(404);
+  it("non-uuid offer id redirects to deals", async () => {
+    await expectFallback("not-a-uuid", "/us/deals?expired=1");
   });
 
   it("never open-redirects: only DB affiliateUrl", async () => {

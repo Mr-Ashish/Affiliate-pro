@@ -6,6 +6,8 @@ import { catalogOrEmpty } from "@/lib/db-prerender";
 import { toDealCardViewModel } from "@/lib/ui/view-models";
 import { parseMarketParam } from "@/lib/market/path";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/public/EmptyState";
+import { marketPath } from "@/lib/market/path";
 
 export const revalidate = 120;
 export const metadata = { title: "Trending" };
@@ -30,7 +32,15 @@ export default async function TrendingPage({
           <p className="mt-2 text-on-surface-variant">The most-clicked deals right now.</p>
         </div>
         {cards.length === 0 ? (
-          <p className="text-on-surface-variant">No trending offers yet.</p>
+          <EmptyState
+            icon="local_fire_department"
+            title="Nothing trending yet"
+            description="Trending offers show up once shoppers start using them. Browse the newest deals instead."
+            actions={[
+              { label: "See today's deals", href: marketPath(market, "/deals") },
+              { label: "Browse stores", href: marketPath(market, "/stores") },
+            ]}
+          />
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {cards.map((deal) => <DealCard key={deal.id} deal={deal} />)}

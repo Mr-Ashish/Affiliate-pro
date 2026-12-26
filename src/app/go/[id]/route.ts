@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   recordOutboundClick,
+  resolveDeadOfferFallback,
   resolveOutboundRedirect,
 } from "@/lib/catalog/go";
 
@@ -13,15 +14,19 @@ type RouteContext = {
 /**
  * GET /go/[id] — tracked affiliate outbound.
  * Money path: log click_events, increment click_count, 302 to DB affiliateUrl only.
+ * Dead/unknown offers 302 to an internal store or deals page without logging a click.
  */
 export async function GET(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
   const resolved = await resolveOutboundRedirect(id);
 
   if (!resolved) {
-    return new NextResponse("Not Found", {
-      status: 404,
-      headers: { "Cache-Control": "no-store" },
+    return new NextResponse(null, {
+      status: 302,
+      headers: {
+        Location: await resolveDeadOfferFallback(id),
+        "Cache-Control": "no-store",
+      },
     });
   }
 

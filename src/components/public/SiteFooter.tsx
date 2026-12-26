@@ -16,7 +16,10 @@ const company = [
 
 export async function SiteFooter({ market }: { market: string }) {
   const [stores, categories] = await Promise.all([
-    catalogOrEmpty(() => listPopularMerchants({ market, limit: 6 }), []),
+    catalogOrEmpty(
+      async () => (await listPopularMerchants({ market, limit: 6 })).filter((store) => store.offerCount > 0),
+      [],
+    ),
     catalogOrEmpty(() => listPublicCategories(market), []),
   ]);
 

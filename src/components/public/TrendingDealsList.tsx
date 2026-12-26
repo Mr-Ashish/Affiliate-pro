@@ -7,6 +7,7 @@ import { marketPath } from "@/lib/market/path";
 export type TrendingDealsListProps = {
   market: string;
   offers: ListOffer[];
+  heading?: string;
 };
 
 const rowShell =
@@ -42,7 +43,7 @@ function TrendingRow({ offer }: { offer: ListOffer }) {
   );
 }
 
-export function TrendingDealsList({ market, offers }: TrendingDealsListProps) {
+export function TrendingDealsList({ market, offers, heading = "Trending offers" }: TrendingDealsListProps) {
   return (
     <section
       aria-labelledby="trending-offers-heading"
@@ -57,7 +58,7 @@ export function TrendingDealsList({ market, offers }: TrendingDealsListProps) {
             className="text-[#F59E0B]"
           />
           <h2 id="trending-offers-heading" className="font-display text-xl font-bold text-[#0F172A]">
-            Trending offers
+            {heading}
           </h2>
         </div>
         <Link
@@ -69,7 +70,7 @@ export function TrendingDealsList({ market, offers }: TrendingDealsListProps) {
       </div>
 
       {offers.length === 0 ? (
-        <p className="text-sm text-[#64748B]">No trending offers at the moment. Check back soon.</p>
+        <p className="text-sm text-[#64748B]">Nothing trending yet. Check back soon.</p>
       ) : (
         <ul className="space-y-3">
           {offers.map((offer) => (

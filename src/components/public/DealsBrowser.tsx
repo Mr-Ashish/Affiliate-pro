@@ -6,6 +6,8 @@ import { MaterialIcon } from "@/components/public/MaterialIcon";
 import { ShowCodeButton } from "@/components/public/ShowCodeButton";
 import { useMarketPath } from "@/components/public/MarketProvider";
 import { Container } from "@/components/ui/Container";
+import { EmptyState } from "@/components/public/EmptyState";
+import { ExpiredNotice } from "@/components/public/ExpiredNotice";
 import type { BadgeTone } from "@/components/ui/Badge";
 
 export type DealListItem = {
@@ -116,7 +118,9 @@ export function DealsBrowser({
             <span className="text-[#10B981]">Exclusive</span> Deals &amp; Promo Codes
           </h1>
           <p className="mt-4 max-w-2xl text-base text-slate-300 md:text-lg">
-            Browse {deals.length} active {deals.length === 1 ? "offer" : "offers"} from top stores, verified and ready to use.
+            {deals.length > 0
+              ? `Browse ${deals.length} active ${deals.length === 1 ? "offer" : "offers"} from top stores, verified and ready to use.`
+              : "Verified codes and deals from top stores, refreshed every day."}
           </p>
         </Container>
       </section>
@@ -130,8 +134,20 @@ export function DealsBrowser({
           <span className="font-semibold text-[#0F172A]">Deals</span>
         </nav>
 
+        <div className="mb-6">
+          <ExpiredNotice message="That offer is no longer available. Here are today's working deals." />
+        </div>
+
         {deals.length === 0 ? (
-          <p className="text-[#64748B]">No active offers yet.</p>
+          <EmptyState
+            icon="sell"
+            title="Fresh deals are on the way"
+            description="We refresh offers every day. Check back soon, or browse stores in the meantime."
+            actions={[
+              { label: "Browse stores", href: hrefFor("/stores") },
+              { label: "Read savings guides", href: hrefFor("/blog") },
+            ]}
+          />
         ) : (
           <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {deals.map((deal) => {

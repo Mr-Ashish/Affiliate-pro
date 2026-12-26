@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
+import { DEFAULT_MARKET, marketPath } from "@/lib/market/path";
 
 export type OutboundRedirect = {
   url: string;
@@ -27,12 +28,7 @@ export async function resolveOutboundRedirect(
 
   const now = options?.now ?? new Date();
 
-  const offer = await prisma.offer.findUnique({
-    where: { id },
-    include: {
-      merchant: { select: { isActive: true } },
-    },
-  });
+  const offer = await findOfferSafe(id);
 
   if (!offer) return null;
   if (!offer.merchant.isActive) return null;
@@ -45,6 +41,30 @@ export async function resolveOutboundRedirect(
   if (!url) return null;
 
   return { url };
+}
+
+async function findOfferSafe(id: string) {
+  try {
+    return await prisma.offer.findUnique({
+      where: { id },
+      include: {
+        merchant: { select: { isActive: true, market: true, slug: true } },
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Internal page to send shoppers to when an offer can't be redeemed.
+ * Always a same-site relative path (never derived from request input).
+ */
+export async function resolveDeadOfferFallback(offerId: string): Promise<string> {
+  const offer = offerId.trim() ? await findOfferSafe(offerId.trim()) : null;
+  if (!offer) return `${marketPath(DEFAULT_MARKET, "/deals")}?expired=1`;
+  const storePath = marketPath(offer.merchant.market, `/store/${offer.merchant.slug}`);
+  return offer.merchant.isActive ? `${storePath}?expired=1` : storePath;
 }
 
 /**

@@ -14,6 +14,7 @@ import { bannerHref } from "@/lib/catalog/offer-display";
 import {
   listExclusiveOffers,
   listFeaturedOffers,
+  listRecentOffers,
   listTrendingOffers,
 } from "@/lib/catalog/offers";
 import { catalogOrEmpty } from "@/lib/db-prerender";
@@ -21,6 +22,8 @@ import { listPublishedPosts } from "@/lib/editorial/posts";
 import { toDealCardViewModel } from "@/lib/ui/view-models";
 import { marketPath, parseMarketParam } from "@/lib/market/path";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/public/EmptyState";
+import { pickHomeModules } from "@/lib/ui/home-modules";
 export const revalidate = 120;
 
 const FEATURED_SUBTITLE =
@@ -78,17 +81,22 @@ export default async function HomePage({
   const market = parseMarketParam((await params).market);
   if (!market) notFound();
 
-  const [featured, exclusive, trending, posts, banners] = await Promise.all([
+  const [featured, recent, exclusive, trending, posts, banners] = await Promise.all([
     catalogOrEmpty(() => listFeaturedOffers({ market, limit: 3 }), []),
+    catalogOrEmpty(() => listRecentOffers({ market, limit: 6 }), []),
     catalogOrEmpty(() => listExclusiveOffers({ market, limit: 5 }), []),
     catalogOrEmpty(() => listTrendingOffers({ market, limit: 5 }), []),
     catalogOrEmpty(() => listPublishedPosts({ limit: 4 }), []),
     catalogOrEmpty(() => listActiveBanners({ market }), []),
   ]);
 
-  const featuredCards = featured.map((offer) => toDealCardViewModel(offer, offer.merchant));
+  const modules = pickHomeModules({ featured, recent, exclusive, trending });
+  const isFeatured = featured.length > 0;
+  const featuredCards = (modules.top?.offers ?? [])
+    .slice(0, isFeatured ? 3 : 6)
+    .map((offer) => toDealCardViewModel(offer, offer.merchant));
   const exclusiveList = exclusive.map(mapOfferToListOffer);
-  const trendingList = trending.map(mapOfferToListOffer);
+  const trendingList = (modules.trending?.offers ?? []).slice(0, 5).map(mapOfferToListOffer);
   const bannerSlides = mapBannersToSlides(banners, market);
 
   return (
@@ -106,10 +114,12 @@ export default async function HomePage({
                     id="featured-heading"
                     className="font-display text-xl font-bold text-[#0F172A] md:text-2xl"
                   >
-                    Top Verified Coupons &amp; Promo Codes
+                    {isFeatured ? "Top Verified Coupons & Promo Codes" : "Latest coupons"}
                   </h2>
                 </div>
-                <p className="mt-0.5 text-sm text-[#64748B]">{FEATURED_SUBTITLE}</p>
+                <p className="mt-0.5 text-sm text-[#64748B]">
+                  {isFeatured ? FEATURED_SUBTITLE : "The newest codes and deals added to the site."}
+                </p>
               </div>
               <Link
                 href={marketPath(market, "/deals")}
@@ -127,10 +137,28 @@ export default async function HomePage({
           </section>
         ) : null}
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <ExclusiveCodesList offers={exclusiveList} />
-          <TrendingDealsList market={market} offers={trendingList} />
-        </div>
+        {modules.catalogEmpty ? (
+          <EmptyState
+            icon="sell"
+            title="Fresh coupons are on the way"
+            description="We're adding new codes and deals for this region. Check back soon."
+            actions={[
+              { label: "Browse stores", href: marketPath(market, "/stores") },
+              { label: "Read savings guides", href: marketPath(market, "/blog") },
+            ]}
+          />
+        ) : (
+          <div className={modules.showExclusive ? "grid gap-6 lg:grid-cols-2" : "grid gap-6"}>
+            {modules.showExclusive ? <ExclusiveCodesList offers={exclusiveList} /> : null}
+            {modules.trending ? (
+              <TrendingDealsList
+                market={market}
+                offers={trendingList}
+                heading={modules.trending.heading}
+              />
+            ) : null}
+          </div>
+        )}
 
         <SavingsTipsSection market={market} posts={posts} />
       </Container>
