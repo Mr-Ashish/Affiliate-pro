@@ -46,11 +46,14 @@ export function StoreOfferBoard({ offers }: { offers: StoreOfferItem[] }) {
   const [filter, setFilter] = useState<FilterId>("all");
   const [openTerms, setOpenTerms] = useState<string | null>(null);
   const visible = offers.filter((offer) => matchesFilter(offer, filter));
+  const tabs = filters
+    .map((item) => ({ ...item, count: offers.filter((offer) => matchesFilter(offer, item.id)).length }))
+    .filter((item) => item.id === "all" || item.count > 0);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Offer type">
-        {filters.map((item) => (
+        {tabs.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -63,12 +66,12 @@ export function StoreOfferBoard({ offers }: { offers: StoreOfferItem[] }) {
             }
             onClick={() => setFilter(item.id)}
           >
-            {item.label}
+            {item.label} ({item.count})
           </button>
         ))}
       </div>
       {visible.length === 0 ? (
-        <p className="text-on-surface-variant">No active offers right now.</p>
+        <p className="text-on-surface-variant">No offers of this type right now. Try another tab.</p>
       ) : (
         <ul className="space-y-4">
           {visible.map((offer) => (

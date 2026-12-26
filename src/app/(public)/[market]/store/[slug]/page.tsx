@@ -15,6 +15,11 @@ import { prisma } from "@/lib/db";
 import { SITE_NAME } from "@/lib/brand";
 import { listCategoryLinksForOffers } from "@/lib/catalog/categories";
 import { marketPath, parseMarketParam } from "@/lib/market/path";
+import { Suspense } from "react";
+import { EmptyState } from "@/components/public/EmptyState";
+import { ExpiredNotice } from "@/components/public/ExpiredNotice";
+import { FallbackStoreLinks } from "@/components/public/FallbackStoreLinks";
+import { listFallbackStores } from "@/lib/catalog/fallbacks";
 
 export const revalidate = 120;
 
@@ -36,10 +41,54 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!market) return { title: "Store not found" };
   const data = await getStorePageData({ market, slug });
   if (!data) return { title: "Store not found" };
+  const hasOffers = data.kind === "active" && data.offers.length > 0;
   return {
     title: storePageTitle(data.merchant.name),
     description: data.merchant.description ?? undefined,
+    ...(hasOffers ? {} : { robots: { index: false, follow: true } }),
   };
+}
+
+async function StoreWithoutOffers({
+  market,
+  merchant,
+  inactive,
+}: {
+  market: string;
+  merchant: { name: string; slug: string; siteUrl: string };
+  inactive: boolean;
+}) {
+  const stores = await catalogOrEmpty(
+    () => listFallbackStores({ market, excludeSlug: merchant.slug }),
+    [],
+  );
+  return (
+    <main>
+      <Container className="space-y-6 py-8 md:py-10">
+        <Suspense fallback={null}>
+          <ExpiredNotice message="That offer has ended." />
+        </Suspense>
+        <EmptyState
+          size="page"
+          icon={inactive ? "storefront" : "sell"}
+          title={inactive ? `We're not featuring ${merchant.name} right now` : `No working ${merchant.name} codes right now`}
+          description={
+            inactive
+              ? "We don't have offers for this store at the moment. Check out these stores instead."
+              : "We check for new offers every day. In the meantime, you can shop the store directly or browse other stores."
+          }
+          actions={[
+            inactive
+              ? { label: "Browse all stores", href: marketPath(market, "/stores") }
+              : { label: `Visit ${merchant.name}`, href: merchant.siteUrl, external: true },
+            { label: "See today's deals", href: marketPath(market, "/deals") },
+          ]}
+        >
+          <FallbackStoreLinks heading="Stores with offers today" stores={stores} />
+        </EmptyState>
+      </Container>
+    </main>
+  );
 }
 
 function formatWhen(value: Date | null): string | null {
@@ -63,6 +112,10 @@ export default async function StorePage({ params }: Props) {
   if (!market) notFound();
   const data = await getStorePageData({ market, slug });
   if (!data) notFound();
+
+  if (data.kind === "inactive" || data.offers.length === 0) {
+    return <StoreWithoutOffers market={market} merchant={data.merchant} inactive={data.kind === "inactive"} />;
+  }
 
   const { merchant, offers } = data;
   const [guides, editor] = await Promise.all([
@@ -113,6 +166,9 @@ export default async function StorePage({ params }: Props) {
             <li className="font-medium text-on-surface">{merchant.name}</li>
           </ol>
         </nav>
+        <Suspense fallback={null}>
+          <ExpiredNotice message="That offer has ended. Here are the latest working offers for this store." />
+        </Suspense>
         <MerchantHero
           name={merchant.name}
           description={merchant.description}

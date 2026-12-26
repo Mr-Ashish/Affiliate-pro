@@ -81,9 +81,27 @@ describe.skipIf(!hasDb)("getStorePageData (DB)", () => {
 
     const data = await getStorePageData({ market: "US", slug });
     expect(data).not.toBeNull();
+    expect(data!.kind).toBe("active");
     expect(data!.merchant.id).toBe(merchant.id);
     expect(data!.merchant.name).toBe("Public Store");
+    if (data!.kind !== "active") throw new Error("expected active");
     expect(data!.offers.map((o) => o.id)).toContain(offer.id);
+  });
+
+  it("returns active with no offers when store has nothing live", async () => {
+    const slug = uniqueSlug("empty");
+    const merchant = await createMerchant({
+      market: "US",
+      slug,
+      name: "Empty Store",
+      siteUrl: "https://empty.example",
+    });
+    createdMerchantIds.push(merchant.id);
+
+    const data = await getStorePageData({ market: "US", slug });
+    expect(data?.kind).toBe("active");
+    if (data?.kind !== "active") throw new Error("expected active");
+    expect(data.offers).toEqual([]);
   });
 
   it("returns null for missing slug", async () => {
@@ -94,7 +112,7 @@ describe.skipIf(!hasDb)("getStorePageData (DB)", () => {
     expect(data).toBeNull();
   });
 
-  it("returns null for inactive merchant", async () => {
+  it("returns inactive state (no offers) for inactive merchant", async () => {
     const slug = uniqueSlug("inact");
     const merchant = await createMerchant({
       market: "US",
@@ -106,6 +124,6 @@ describe.skipIf(!hasDb)("getStorePageData (DB)", () => {
     createdMerchantIds.push(merchant.id);
 
     const data = await getStorePageData({ market: "US", slug });
-    expect(data).toBeNull();
+    expect(data).toEqual({ kind: "inactive", merchant: expect.objectContaining({ id: merchant.id }) });
   });
 });

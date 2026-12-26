@@ -5,6 +5,7 @@ import { catalogOrEmpty } from "@/lib/db-prerender";
 import { toDealCardViewModel } from "@/lib/ui/view-models";
 import { parseMarketParam } from "@/lib/market/path";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 export const revalidate = 120;
 export const metadata = { title: "Deals" };
@@ -42,10 +43,14 @@ export default async function DealsPage({
   });
   return (
     <main>
-      <DealsBrowser
-        deals={deals}
-        shops={shops.map((shop) => ({ name: shop.name, slug: shop.slug, offerCount: shop.offerCount }))}
-      />
+      <Suspense fallback={null}>
+        <DealsBrowser
+          deals={deals}
+          shops={shops
+            .filter((shop) => shop.offerCount > 0)
+            .map((shop) => ({ name: shop.name, slug: shop.slug, offerCount: shop.offerCount }))}
+        />
+      </Suspense>
     </main>
   );
 }

@@ -6,12 +6,22 @@ import { MerchantAvatar } from "@/components/public/MerchantAvatar";
 import { listDirectoryMerchants } from "@/lib/catalog/merchants";
 import { marketPath, parseMarketParam } from "@/lib/market/path";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { EmptyState } from "@/components/public/EmptyState";
+import { FallbackStoreLinks } from "@/components/public/FallbackStoreLinks";
+import { findSimilarStores, listFallbackStores } from "@/lib/catalog/fallbacks";
+import { catalogOrEmpty } from "@/lib/db-prerender";
 /** Must be a numeric literal for Next.js (see PUBLIC_PAGE_REVALIDATE_SECONDS). */
 export const revalidate = 120;
 
-export const metadata = {
-  title: "Stores",
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}): Promise<Metadata> {
+  const { q } = await searchParams;
+  return q?.trim() ? { title: "Stores", robots: { index: false, follow: true } } : { title: "Stores" };
+}
 
 export default async function StoresPage({
   params,
@@ -28,6 +38,13 @@ export default async function StoresPage({
     market,
     q: needle || undefined,
   });
+  const suggestions =
+    merchants.length > 0
+      ? []
+      : await catalogOrEmpty(async () => {
+          const similar = needle ? await findSimilarStores({ market, q: needle }) : [];
+          return similar.length > 0 ? similar : listFallbackStores({ market });
+        }, []);
 
   return (
     <main>
@@ -35,7 +52,7 @@ export default async function StoresPage({
         <div>
           <h1 className="text-3xl font-bold text-on-surface md:text-4xl">Stores</h1>
           <p className="mt-1 text-on-surface-variant">
-            Browse merchants with active US offers.
+            Browse stores and their latest coupons.
             {needle ? (
               <>
                 {" "}
@@ -46,7 +63,25 @@ export default async function StoresPage({
         </div>
 
         {merchants.length === 0 ? (
-          <p className="text-on-surface-variant">No stores found.</p>
+          <EmptyState
+            icon="storefront"
+            title={needle ? `No stores match “${needle}”` : "Stores are on the way"}
+            description={
+              needle
+                ? "Check the spelling or try a shorter name."
+                : "We're adding stores for this region. Check back soon."
+            }
+            actions={
+              needle
+                ? [
+                    { label: "Clear search", href: marketPath(market, "/stores") },
+                    { label: "See today's deals", href: marketPath(market, "/deals") },
+                  ]
+                : [{ label: "Read savings guides", href: marketPath(market, "/blog") }]
+            }
+          >
+            <FallbackStoreLinks heading="Popular stores" stores={suggestions} />
+          </EmptyState>
         ) : (
           <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {merchants.map((m) => (

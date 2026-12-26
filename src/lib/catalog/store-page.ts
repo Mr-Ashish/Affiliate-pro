@@ -3,10 +3,9 @@ import { getMerchantBySlug } from "@/lib/catalog/merchants";
 import { listActiveOffersForMerchantId } from "@/lib/catalog/offers";
 import type { Merchant, Offer } from "@prisma/client";
 
-export type StorePageData = {
-  merchant: Merchant;
-  offers: Offer[];
-};
+export type StorePageData =
+  | { kind: "active"; merchant: Merchant; offers: Offer[] }
+  | { kind: "inactive"; merchant: Merchant };
 
 async function loadStorePageData(
   market: string,
@@ -15,9 +14,8 @@ async function loadStorePageData(
 ): Promise<StorePageData | null> {
   const merchant = await getMerchantBySlug({ market, slug });
 
-  if (!merchant || !merchant.isActive) {
-    return null;
-  }
+  if (!merchant) return null;
+  if (!merchant.isActive) return { kind: "inactive", merchant };
 
   const offers = await listActiveOffersForMerchantId({
     merchantId: merchant.id,
@@ -25,7 +23,7 @@ async function loadStorePageData(
     now: nowMs != null ? new Date(nowMs) : undefined,
   });
 
-  return { merchant, offers };
+  return { kind: "active", merchant, offers };
 }
 
 const getStorePageDataCached = cache(loadStorePageData);
@@ -33,7 +31,8 @@ const getStorePageDataCached = cache(loadStorePageData);
 /**
  * Load public store page data for an active merchant.
  * Request-deduped via React.cache so generateMetadata + page share one load.
- * Returns null when merchant is missing or inactive (caller should 404).
+ * Returns null when the merchant is unknown (caller should 404); inactive
+ * merchants come back as `kind: "inactive"` without offers.
  */
 export function getStorePageData(params: {
   market: string;
